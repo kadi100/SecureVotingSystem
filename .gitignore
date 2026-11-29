@@ -2,3 +2,14 @@
 __pycache__/
 voting_aes.key
 *.key
+# Visual Studio temporary files
+.vs/
+*.suo
+*.user
+
+# Python cache
+__pycache__/
+*.pyc
+
+# AES secret key
+voting_aes.key
