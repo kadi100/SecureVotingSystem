@@ -88,4 +88,42 @@ c.execute("UPDATE students SET is_used=1 WHERE student_id='441100002'"); c.commi
 assert auth.authenticate_student("441100002", "Pass@1002") == (False, auth.MSG_ALREADY_VOTED)
 print("8 already-voted student rejected OK")
 
+# 9 lost token: reissue gives a new token, the OLD one stops working
+token_validation.DB_FILE = auth.DB_FILE
+FUTURE = "2099-01-01T00:00:00+03:00"
+ok, old = auth.generate_voting_token("441100004")
+ok, new = auth.reissue_voting_token("441100004")
+assert ok and new != old
+assert column("441100004", "token_hash") == token_validation.hash_token(new)
+assert not token_validation.validate_and_consume_token(old, "x", "y", FUTURE)[0]
+assert token_validation.validate_and_consume_token(new, "x", "y", FUTURE)[0]
+print("9 reissue: old token revoked, new token works OK")
+
+# 10 no reissue after voting, for ineligible, or without a first token
+assert auth.reissue_voting_token("441100004") == (False, None)   # just voted
+assert auth.reissue_voting_token("441100006") == (False, None)   # not eligible
+assert auth.reissue_voting_token("441100005") == (False, None)   # never had a token
+assert auth.reissue_voting_token("000000000") == (False, None)   # unknown
+print("10 reissue refused after voting / ineligible / no token OK")
+
+# 11 simultaneous reissue requests -> only ONE token is valid at the end
+#    (each request may get a token, but every newer one revokes the older ones)
+ok, first = auth.generate_voting_token("441100005")
+results = []
+barrier = threading.Barrier(15)
+def reissue_worker():
+    barrier.wait()
+    results.append(auth.reissue_voting_token("441100005"))
+threads = [threading.Thread(target=reissue_worker) for _ in range(15)]
+[t.start() for t in threads]; [t.join() for t in threads]
+issued = [first] + [tok for ok, tok in results if ok]
+stored = column("441100005", "token_hash")
+valid = [t for t in issued if token_validation.hash_token(t) == stored]
+assert len(valid) == 1                                     # exactly one token still valid
+for t in issued:
+    if t != valid[0]:                                      # every other token is rejected
+        assert not token_validation.validate_and_consume_token(t, "x", "y", FUTURE)[0]
+assert token_validation.validate_and_consume_token(valid[0], "x", "y", FUTURE)[0]
+print(f"11 15 simultaneous reissues ({len(issued)} tokens issued) -> only 1 can vote OK")
+
 print("ALL TESTS PASSED")

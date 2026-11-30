@@ -5,6 +5,8 @@ Member 1 - User Authentication & Token Generation
 Implements the agreed functions from contracts.py:
     authenticate_student(student_id, password) -> (bool, str)
     generate_voting_token(student_id)          -> (True, raw_token) | (False, None)
+Extra:
+    reissue_voting_token(student_id)           -> lost-token recovery (old token revoked)
 
 Design notes
 - Simulated student accounts. Passwords are never stored in plain text:
@@ -175,6 +177,52 @@ def generate_voting_token(student_id: str) -> tuple[bool, str | None]:
     return True, raw_token
 
 
+def reissue_voting_token(student_id: str) -> tuple[bool, str | None]:
+    """
+    Lost-token recovery. For a student who already has a token but has NOT voted:
+    issue a new token and overwrite the stored hash, so the old token stops working.
+    The student still has exactly one valid token at any time.
+
+    Compare-and-swap: the UPDATE only succeeds if the hash is still the one we read,
+    so simultaneous reissue requests produce exactly one new token, and a vote that
+    commits first (is_used = 1) makes the reissue fail.
+    Call only after authenticate_student succeeded.
+    """
+    if not isinstance(student_id, str) or not student_id.strip():
+        return False, None
+
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT token_hash FROM students WHERE student_id = ? "
+            "AND is_eligible = 1 AND is_used = 0 AND token_hash IS NOT NULL",
+            (student_id.strip(),),
+        ).fetchone()
+        if row is None:  # unknown / not eligible / voted / never had a token
+            return False, None
+
+        raw_token = secrets.token_urlsafe(_TOKEN_BYTES)
+        cur = conn.execute(
+            """
+            UPDATE students
+               SET token_hash = ?
+             WHERE student_id = ?
+               AND is_eligible = 1
+               AND is_used = 0
+               AND token_hash = ?
+            """,
+            (hash_token(raw_token), student_id.strip(), row[0]),
+        )
+        conn.commit()
+        if cur.rowcount != 1:
+            return False, None
+    except sqlite3.Error:
+        return False, None
+    finally:
+        conn.close()
+    return True, raw_token
+
+
 # ---------------------------------------------------------------- CLI
 def run_cli() -> None:
     print("=== Secure Classroom Voting - Student Login ===")
@@ -192,8 +240,14 @@ def run_cli() -> None:
 
     ok, token = generate_voting_token(sid)
     if not ok:
-        print("[REJECTED] A voting token was already issued for this account.")
-        return
+        print("A voting token was already issued for this account.")
+        answer = input("Lost it? Issue a NEW token (the old one will stop working)? (yes/no): ")
+        if answer.strip().lower() not in ("yes", "y"):
+            return
+        ok, token = reissue_voting_token(sid)
+        if not ok:
+            print("[REJECTED] Could not issue a new token.")
+            return
     print("\nYour voting token (shown ONCE - copy it now):")
     print(f"    {token}")
     print("Use it in:  python voting.py")
