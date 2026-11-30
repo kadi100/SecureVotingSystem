@@ -54,6 +54,18 @@ for ct, nonce in rows:
 assert all(ct not in ("c1", "c2", "c3") for ct, _ in rows)
 print("2 votes stored encrypted, no student id / token in votes table OK")
 
+# voting order is not stored: random vote ids, and no hidden sequential rowid
+c = sqlite3.connect(db)
+ids = [r[0] for r in c.execute("SELECT vote_id FROM votes")]
+try:
+    c.execute("SELECT rowid FROM votes"); raise SystemExit("FAIL: votes table has a rowid")
+except sqlite3.OperationalError:
+    pass
+c.close()
+assert len(set(ids)) == len(ids) == 5
+assert all(isinstance(i, str) and len(i) == 32 for i in ids)
+print("2b random vote ids, no hidden insertion order OK")
+
 # reuse, invalid token, late vote
 assert not voting.submit_vote(tokens["441100001"], "c2", FUTURE)[0]
 assert not voting.submit_vote("fake-token", "c2", FUTURE)[0]

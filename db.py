@@ -21,11 +21,14 @@ CREATE TABLE IF NOT EXISTS students (
 );
 
 -- No student id, token or token hash here: identity is kept out of the votes.
+-- vote_id is RANDOM (not 1, 2, 3...) and the table is WITHOUT ROWID, so the
+-- database does not keep the order in which votes were cast. Otherwise someone
+-- who knows the order students voted in could link each student to a vote.
 CREATE TABLE IF NOT EXISTS votes (
-    vote_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    vote_id        TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
     ciphertext_b64 TEXT NOT NULL,
     nonce_b64      TEXT NOT NULL
-);
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS admins (
     username       TEXT PRIMARY KEY,
