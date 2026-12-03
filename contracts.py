@@ -24,7 +24,7 @@ VOTING_DEADLINE_ISO = "2026-12-03T23:59:00+03:00"  # موعد إغلاق الت�
 #     is_used        INTEGER NOT NULL DEFAULT 0
 #
 # - جدول votes (منفصل تماماً عن الهوية والرموز لضمان الخصوصية):
-#     vote_id        INTEGER PRIMARY KEY AUTOINCREMENT
+#     vote_id        TEXT PRIMARY KEY (قيمة عشوائية)   # الجدول WITHOUT ROWID حتى لا يُحفظ ترتيب التصويت
 #     ciphertext_b64 TEXT NOT NULL   # النص المشفر بصيغة Base64 (str)
 #     nonce_b64      TEXT NOT NULL   # Nonce / IV بصيغة Base64 (str)
 #
