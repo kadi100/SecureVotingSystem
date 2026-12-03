@@ -82,4 +82,26 @@ assert counts == {"c1": 3, "c2": 1, "c3": 1}, counts
 assert admin.determine_winner(counts) == "c1"
 print("4 admin count after deadline: c1=3, c2=1, c3=1, winner c1 OK")
 
+# a clean election passes the integrity check
+assert admin.check_vote_integrity()[0]
+
+# 5 a copied (replayed) encrypted vote row is NOT counted twice, and is reported
+c = sqlite3.connect(db)
+c.execute("INSERT INTO votes (vote_id, ciphertext_b64, nonce_b64) "
+          "SELECT 'copied-row', ciphertext_b64, nonce_b64 FROM votes LIMIT 1")
+c.commit(); c.close()
+counts, invalid = admin.tally_votes_detailed(PAST)
+assert counts == {"c1": 3, "c2": 1, "c3": 1} and invalid == 1, (counts, invalid)
+assert not admin.check_vote_integrity()[0]
+c = sqlite3.connect(db); c.execute("DELETE FROM votes WHERE vote_id = 'copied-row'"); c.commit(); c.close()
+print("5 copied vote row ignored in the count and reported by the integrity check OK")
+
+# 6 a deleted vote is reported by the integrity check
+c = sqlite3.connect(db)
+c.execute("DELETE FROM votes WHERE vote_id = (SELECT vote_id FROM votes LIMIT 1)")
+c.commit(); c.close()
+ok, msg = admin.check_vote_integrity()
+assert not ok and "4 votes stored but 5 students voted" in msg, msg
+print("6 deleted vote reported by the integrity check OK")
+
 print("ALL TESTS PASSED")
