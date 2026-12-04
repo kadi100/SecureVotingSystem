@@ -2,6 +2,7 @@ import os, base64, tempfile, shutil
 import crypto
 from crypto import get_encryption_key, encrypt_vote, decrypt_vote
 
+orig_dir = os.getcwd()                                   # remember where we started
 tmp = tempfile.mkdtemp(); os.chdir(tmp)
 os.environ.pop("VOTING_AES_KEY", None)
 
@@ -29,5 +30,8 @@ print("5 invalid input rejected OK")
 
 os.environ["VOTING_AES_KEY"] = base64.b64encode(os.urandom(32)).decode()
 assert get_encryption_key() != key;                      print("6 env var priority OK")
+
+os.chdir(orig_dir)                                       # leave the temp folder first (needed on Windows)
 shutil.rmtree(tmp)
 print("ALL TESTS PASSED")
+ 
