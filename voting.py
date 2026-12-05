@@ -1,28 +1,9 @@
-"""
-voting.py
-Member 4 - Voting Interface & Deadline
-
-Implements the agreed functions from contracts.py:
-    list_candidates()  -> list of candidates
-    submit_vote(...)   -> checks deadline + candidate, encrypts, then stores
-                          through the atomic validate_and_consume_token().
-
-The CLI at the bottom only talks to submit_vote(); it never touches the
-database or the encryption key, and it never knows the student's identity.
-
-Run from the project folder:
-    python voting.py
-    python voting.py --deadline 2030-01-01T00:00:00+03:00   (demo: voting open)
-    python voting.py --deadline 2020-01-01T00:00:00+03:00   (demo: voting closed)
-"""
-
 import argparse
 
 from contracts import VOTING_DEADLINE_ISO, is_voting_open
 from crypto import encrypt_vote, get_encryption_key
 from token_validation import validate_and_consume_token
 
-# Edit names here; ids are what gets encrypted and counted.
 CANDIDATES = [
     {"id": "c1", "name": "Candidate 1"},
     {"id": "c2", "name": "Candidate 2"},
@@ -31,7 +12,6 @@ CANDIDATES = [
 
 
 def list_candidates() -> list[dict[str, str]]:
-    """Return a copy of the candidate list: [{"id": "c1", "name": "..."}, ...]."""
     return [dict(c) for c in CANDIDATES]
 
 
@@ -40,14 +20,6 @@ def submit_vote(
     candidate_id: str,
     deadline_iso: str = VOTING_DEADLINE_ISO,
 ) -> tuple[bool, str]:
-    """
-    Order of checks:
-      1. voting still open
-      2. token not empty
-      3. candidate exists
-      4. encrypt the candidate id (AES-GCM)
-      5. hand ciphertext + token to the atomic function, return its result as-is
-    """
     if not is_voting_open(deadline_iso):
         return False, "Voting deadline has passed. Submission rejected."
 
@@ -66,9 +38,7 @@ def submit_vote(
     return validate_and_consume_token(raw_token, ciphertext_b64, nonce_b64, deadline_iso)
 
 
-# ------------------------------------------------------------------ CLI
 def _ask_candidate() -> str | None:
-    """Show candidates and return the chosen id, or None if the voter cancels."""
     candidates = list_candidates()
     print("\nCandidates:")
     for i, c in enumerate(candidates, start=1):

@@ -2,13 +2,13 @@ import os, base64, tempfile, shutil
 import crypto
 from crypto import get_encryption_key, encrypt_vote, decrypt_vote
 
-orig_dir = os.getcwd()                                   # remember where we started
+orig_dir = os.getcwd()
 tmp = tempfile.mkdtemp(); os.chdir(tmp)
 os.environ.pop("VOTING_AES_KEY", None)
 
 key = get_encryption_key()
 assert len(key) == 32 and os.path.exists("voting_aes.key")
-assert get_encryption_key() == key                       # نفس المفتاح بعد إعادة الاستدعاء
+assert get_encryption_key() == key
 
 c, n = encrypt_vote("c1", key)
 assert decrypt_vote(c, n, key) == "c1";                  print("1 round-trip OK")
@@ -31,7 +31,6 @@ print("5 invalid input rejected OK")
 os.environ["VOTING_AES_KEY"] = base64.b64encode(os.urandom(32)).decode()
 assert get_encryption_key() != key;                      print("6 env var priority OK")
 
-os.chdir(orig_dir)                                       # leave the temp folder first (needed on Windows)
+os.chdir(orig_dir)
 shutil.rmtree(tmp)
 print("ALL TESTS PASSED")
- 
