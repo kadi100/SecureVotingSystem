@@ -1,4 +1,3 @@
-
 import argparse
 import getpass
 import hashlib
@@ -77,7 +76,6 @@ def authenticate_admin(username: str, password: str) -> tuple[bool, str]:
 
 
 def _require_key_present() -> None:
-    
     if not os.environ.get(KEY_ENV_VAR) and not os.path.exists(KEY_FILE):
         raise FileNotFoundError(
             f"Encryption key not found ({KEY_FILE} / ${KEY_ENV_VAR}). "
@@ -92,7 +90,7 @@ def tally_votes_detailed(deadline_iso: str = VOTING_DEADLINE_ISO) -> tuple[dict[
     _require_key_present()
     key = get_encryption_key()
 
-    counts = {c["id"]: 0 for c in list_candidates()}  
+    counts = {c["id"]: 0 for c in list_candidates()}
     invalid = 0
 
     conn = sqlite3.connect(DB_FILE)
@@ -103,19 +101,18 @@ def tally_votes_detailed(deadline_iso: str = VOTING_DEADLINE_ISO) -> tuple[dict[
 
     seen_nonces = set()
     for ciphertext_b64, nonce_b64 in rows:
-
         if nonce_b64 in seen_nonces:
             invalid += 1
             continue
         seen_nonces.add(nonce_b64)
         try:
             candidate_id = decrypt_vote(ciphertext_b64, nonce_b64, key)
-        except ValueError:         
+        except ValueError:
             invalid += 1
             continue
         if candidate_id in counts:
             counts[candidate_id] += 1
-        else:                      
+        else:
             invalid += 1
     return counts, invalid
 
@@ -125,7 +122,6 @@ def tally_votes(deadline_iso: str = VOTING_DEADLINE_ISO) -> dict[str, int]:
 
 
 def determine_winner(vote_counts: dict[str, int]) -> str:
-
     if not vote_counts:
         return "NO_VOTES"
     top = max(vote_counts.values())
@@ -167,26 +163,40 @@ def _show_results(deadline_iso: str) -> None:
     try:
         counts, invalid = tally_votes_detailed(deadline_iso)
     except PermissionError as e:
+        print("\n" + "-" * 48)
         print(f"[DENIED] {e}")
+        print("-" * 48)
         return
     except (FileNotFoundError, sqlite3.Error) as e:
+        print("\n" + "-" * 48)
         print(f"[ERROR] {e}")
+        print("-" * 48)
         return
-    print("\n--- Results ---")
+
+    print("\n" + "=" * 48)
+    print("               ELECTION RESULTS")
+    print("=" * 48)
     for cid, n in sorted(counts.items()):
-        print(f"  {_name_of(cid)}: {n}")
-    print(f"  Invalid / tampered votes ignored: {invalid}")
-    print(_winner_text(determine_winner(counts)))
+        print(f"  {_name_of(cid):<20} : {n} vote(s)")
+    print("-" * 48)
+    print(f"  Invalid / tampered   : {invalid}")
+    print(f"  {_winner_text(determine_winner(counts))}")
+    print("-" * 48)
     ok, msg = check_vote_integrity()
     print(("[OK] " if ok else "[ALERT] ") + msg)
+    print("=" * 48)
 
 
 def run_cli(deadline_iso: str = VOTING_DEADLINE_ISO) -> None:
-    print("=== Secure Classroom Voting - Admin ===")
+    print("\n" + "=" * 48)
+    print("    SECURE CLASSROOM VOTING - ADMIN PANEL")
+    print("=" * 48)
     for _ in range(3):
-        user = input("Admin username: ").strip()
-        ok, msg = authenticate_admin(user, getpass.getpass("Password: "))
+        user = input("Admin username : ").strip()
+        ok, msg = authenticate_admin(user, getpass.getpass("Password       : "))
+        print("-" * 48)
         print(("[OK] " if ok else "[REJECTED] ") + msg)
+        print("-" * 48)
         if ok:
             break
     else:
@@ -194,11 +204,15 @@ def run_cli(deadline_iso: str = VOTING_DEADLINE_ISO) -> None:
         return
 
     while True:
-        print("\n1. Count votes and show results\n2. Exit")
+        print("\n" + "-" * 48)
+        print("  [1] Count votes and show results")
+        print("  [2] Exit")
+        print("-" * 48)
         choice = input("Choose: ").strip()
         if choice == "1":
             _show_results(deadline_iso)
         elif choice == "2":
+            print()
             return
         else:
             print("Invalid choice.")
@@ -212,6 +226,8 @@ if __name__ == "__main__":
     if args.create_admin:
         u = input("New admin username: ").strip()
         ok, msg = create_admin(u, getpass.getpass("New admin password: "))
+        print("-" * 48)
         print(msg)
+        print("-" * 48)
         sys.exit(0 if ok else 1)
     run_cli(args.deadline)

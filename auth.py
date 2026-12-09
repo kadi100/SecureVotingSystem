@@ -172,11 +172,15 @@ def reissue_voting_token(student_id: str) -> tuple[bool, str | None]:
 
 
 def run_cli() -> None:
-    print("=== Secure Classroom Voting - Student Login ===")
+    print("\n" + "=" * 48)
+    print("    SECURE CLASSROOM VOTING - STUDENT LOGIN")
+    print("=" * 48)
     for _ in range(3):
-        sid = input("Student ID: ").strip()
-        ok, msg = authenticate_student(sid, getpass.getpass("Password: "))
+        sid = input("Student ID : ").strip()
+        ok, msg = authenticate_student(sid, getpass.getpass("Password   : "))
+        print("-" * 48)
         print(("[OK] " if ok else "[REJECTED] ") + msg)
+        print("-" * 48)
         if ok:
             break
         if msg in (MSG_NOT_ELIGIBLE, MSG_ALREADY_VOTED):
@@ -188,16 +192,21 @@ def run_cli() -> None:
     ok, token = generate_voting_token(sid)
     if not ok:
         print("A voting token was already issued for this account.")
-        answer = input("Lost it? Issue a NEW token (the old one will stop working)? (yes/no): ")
+        answer = input("Lost it? Issue a NEW token (old one stops working)? (yes/no): ")
         if answer.strip().lower() not in ("yes", "y"):
             return
         ok, token = reissue_voting_token(sid)
         if not ok:
+            print("-" * 48)
             print("[REJECTED] Could not issue a new token.")
+            print("-" * 48)
             return
-    print("\nYour voting token (shown ONCE - copy it now):")
-    print(f"    {token}")
-    print("Use it in:  python voting.py")
+
+    print("\n" + "=" * 48)
+    print("Your voting token (shown ONCE - copy it now):")
+    print(f"  {token}")
+    print("=" * 48)
+    print("Next step -> run:  python voting.py\n")
 
 
 if __name__ == "__main__":
@@ -207,8 +216,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.seed:
         seed_demo_students()
+        print("\n" + "=" * 48)
         print(f"Simulated accounts ready in {DB_FILE}:")
+        print("-" * 48)
         for sid, pwd, eligible in DEMO_STUDENTS:
-            print(f"  {sid} / {pwd}  {'eligible' if eligible else 'NOT eligible'}")
+            print(f"  {sid} / {pwd}  |  {'eligible' if eligible else 'NOT eligible'}")
+        print("=" * 48 + "\n")
     else:
         run_cli()

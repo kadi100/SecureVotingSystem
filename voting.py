@@ -40,9 +40,12 @@ def submit_vote(
 
 def _ask_candidate() -> str | None:
     candidates = list_candidates()
-    print("\nCandidates:")
+    print("\n" + "-" * 48)
+    print("  Candidates:")
+    print("-" * 48)
     for i, c in enumerate(candidates, start=1):
-        print(f"  {i}. {c['name']}")
+        print(f"    [{i}] {c['name']}")
+    print("-" * 48)
     while True:
         choice = input("Choose a number (or 'c' to cancel): ").strip().lower()
         if choice == "c":
@@ -53,14 +56,19 @@ def _ask_candidate() -> str | None:
 
 
 def run_cli(deadline_iso: str = VOTING_DEADLINE_ISO) -> None:
-    print("=== Secure Classroom Voting System ===")
+    print("\n" + "=" * 48)
+    print("       SECURE CLASSROOM VOTING SYSTEM")
+    print("=" * 48)
     while True:
         if not is_voting_open(deadline_iso):
-            print("\nVoting is closed. No more votes are accepted.")
+            print("\n" + "-" * 48)
+            print("Voting is closed. No more votes are accepted.")
+            print("-" * 48 + "\n")
             return
 
         token = input("\nEnter your voting token (or 'q' to quit): ").strip()
         if token.lower() == "q":
+            print()
             return
         if not token:
             print("Token cannot be empty.")
@@ -68,17 +76,23 @@ def run_cli(deadline_iso: str = VOTING_DEADLINE_ISO) -> None:
 
         candidate_id = _ask_candidate()
         if candidate_id is None:
+            print("-" * 48)
             print("Cancelled. Your token was not used.")
+            print("-" * 48)
             continue
 
         name = next(c["name"] for c in list_candidates() if c["id"] == candidate_id)
         confirm = input(f"Confirm your vote for '{name}'? (yes/no): ").strip().lower()
         if confirm not in ("yes", "y"):
+            print("-" * 48)
             print("Vote not submitted. Your token was not used.")
+            print("-" * 48)
             continue
 
         ok, message = submit_vote(token, candidate_id, deadline_iso)
+        print("\n" + "-" * 48)
         print(("[OK] " if ok else "[REJECTED] ") + message)
+        print("-" * 48)
 
 
 if __name__ == "__main__":
